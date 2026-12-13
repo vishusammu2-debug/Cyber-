@@ -1,0 +1,6 @@
+{
+  "name": "Cyber Guard",
+  "description": "Interactive cybersecurity learning app with 80% hands-on labs, 20% theory lessons, 4D multilingual AI tutors across 22 Indian languages, Google & Phone auth, and cloud sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,100 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Authenticated learner profile summary, preferences, and XP metadata synced across devices",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner" },
+        "displayName": { "type": "string", "description": "Learner display name (1-40 chars)" },
+        "email": { "type": "string", "description": "Optional verified Google email" },
+        "phoneNumber": { "type": "string", "description": "Optional verified mobile number in E.164 format" },
+        "learningLevel": { "type": "string", "enum": ["Beginner", "Intermediate", "Advanced"] },
+        "themeMode": { "type": "string", "enum": ["DARK", "LIGHT", "AMOLED"] },
+        "tutorLanguageCode": { "type": "string", "description": "Preferred AI tutor language code" },
+        "tutorVoiceGender": { "type": "string", "enum": ["FEMALE", "MALE"] },
+        "tutorVoiceStyle": { "type": "string", "enum": ["CLEAR_TEACHER", "WARM_MENTOR", "CONCISE_COACH"] },
+        "tutorSpeechRate": { "type": "number", "description": "Speech rate between 0.5 and 2.0" },
+        "totalXp": { "type": "integer", "description": "Total accumulated learner XP" },
+        "updatedAtEpochMs": { "type": "integer", "description": "Client monotonic modification epoch ms for newer-wins conflict merge" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "learningLevel",
+        "themeMode",
+        "tutorLanguageCode",
+        "tutorVoiceGender",
+        "tutorVoiceStyle",
+        "tutorSpeechRate",
+        "totalXp",
+        "updatedAtEpochMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProgressItem": {
+      "title": "ProgressItem",
+      "description": "Synced completion record for a lesson, lab, challenge, bookmark, or certificate",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner" },
+        "itemType": { "type": "string", "enum": ["LESSON", "LAB", "CHALLENGE", "BOOKMARK", "CERTIFICATE", "MEMORY", "VIDEO"] },
+        "itemKey": { "type": "string", "description": "Domain identifier or reference key" },
+        "completed": { "type": "boolean", "description": "Completion state" },
+        "score": { "type": "integer", "description": "Quiz, lab, or challenge score" },
+        "secondaryValue": { "type": "integer", "description": "Question count, solved sub-tasks, or attempt count" },
+        "tertiaryValue": { "type": "integer", "description": "Total sub-tasks in lab" },
+        "title": { "type": "string", "description": "Record title or learner name for certificates" },
+        "subtitle": { "type": "string", "description": "Subtitle, path, or certificate track description" },
+        "eventEpochMs": { "type": "integer", "description": "Completion or issue epoch milliseconds" },
+        "updatedAtEpochMs": { "type": "integer", "description": "Sync merge epoch milliseconds" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": [
+        "userId",
+        "itemType",
+        "itemKey",
+        "completed",
+        "score",
+        "secondaryValue",
+        "tertiaryValue",
+        "title",
+        "subtitle",
+        "eventEpochMs",
+        "updatedAtEpochMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminVideoEntry": {
+      "title": "AdminVideoEntry",
+      "description": "Administrator-managed educational video entry referencing licensed/authorized hosted streams",
+      "type": "object",
+      "properties": {
+        "videoId": { "type": "string" },
+        "streamUrl": { "type": "string" },
+        "captionsUrl": { "type": "string" },
+        "licenseLabel": { "type": "string" },
+        "isActive": { "type": "boolean" }
+      }
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Per-user profile, learning preferences, and XP summary (strictly owner-isolated)."
+    },
+    "/users/{userId}/progress/{itemId}": {
+      "schema": { "$ref": "#/entities/ProgressItem" },
+      "description": "Per-user synced lessons, labs, challenges, videos, bookmarks, learning memory, and certificates."
+    },
+    "/video_library/{videoId}": {
+      "schema": { "$ref": "#/entities/AdminVideoEntry" },
+      "description": "Read-only public educational video catalog managed solely by administrators."
+    }
+  }
+}

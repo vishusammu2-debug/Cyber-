@@ -1,0 +1,148 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: default-deny everything not explicitly allowed
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserAccount(data) {
+      return data.userId is string && isValidId(data.userId) &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             (!('phoneNumber' in data) || (data.phoneNumber is string && data.phoneNumber.size() <= 24)) &&
+             data.learningLevel in ['Beginner', 'Intermediate', 'Advanced'] &&
+             data.themeMode in ['DARK', 'LIGHT', 'AMOLED'] &&
+             data.tutorLanguageCode is string && data.tutorLanguageCode.size() >= 1 && data.tutorLanguageCode.size() <= 16 &&
+             data.tutorVoiceGender in ['FEMALE', 'MALE'] &&
+             data.tutorVoiceStyle in ['CLEAR_TEACHER', 'WARM_MENTOR', 'CONCISE_COACH'] &&
+             data.tutorSpeechRate is number && data.tutorSpeechRate >= 0.5 && data.tutorSpeechRate <= 2.0 &&
+             data.totalXp is int && data.totalXp >= 0 && data.totalXp <= 10000000 &&
+             data.updatedAtEpochMs is int && data.updatedAtEpochMs >= 0;
+    }
+
+    function isValidProgressItem(data) {
+      return data.userId is string && isValidId(data.userId) &&
+             data.itemType in ['LESSON', 'LAB', 'CHALLENGE', 'BOOKMARK', 'CERTIFICATE', 'MEMORY', 'VIDEO'] &&
+             data.itemKey is string && data.itemKey.size() >= 1 && data.itemKey.size() <= 80 &&
+             data.completed is bool &&
+             data.score is int && data.score >= 0 && data.score <= 100000 &&
+             data.secondaryValue is int && data.secondaryValue >= 0 && data.secondaryValue <= 100000 &&
+             data.tertiaryValue is int && data.tertiaryValue >= 0 && data.tertiaryValue <= 100000 &&
+             data.title is string && data.title.size() <= 140 &&
+             data.subtitle is string && data.subtitle.size() <= 240 &&
+             data.eventEpochMs is int && data.eventEpochMs >= 0 &&
+             data.updatedAtEpochMs is int && data.updatedAtEpochMs >= 0;
+    }
+
+    match /users/{userId} {
+      // Strictly owner-isolated PII protection; no blanket or cross-user listing
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'learningLevel', 'themeMode',
+                         'tutorLanguageCode', 'tutorVoiceGender', 'tutorVoiceStyle',
+                         'tutorSpeechRate', 'totalXp', 'updatedAtEpochMs',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'email', 'phoneNumber',
+                         'learningLevel', 'themeMode', 'tutorLanguageCode',
+                         'tutorVoiceGender', 'tutorVoiceStyle', 'tutorSpeechRate',
+                         'totalXp', 'updatedAtEpochMs', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidUserAccount(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserAccount(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'email', 'phoneNumber', 'learningLevel',
+                         'themeMode', 'tutorLanguageCode', 'tutorVoiceGender',
+                         'tutorVoiceStyle', 'tutorSpeechRate', 'totalXp',
+                         'updatedAtEpochMs', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /progress/{itemId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(itemId);
+        allow list: if isOwner(userId) && isValidId(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(itemId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'itemType', 'itemKey', 'completed',
+                           'score', 'secondaryValue', 'tertiaryValue',
+                           'title', 'subtitle', 'eventEpochMs',
+                           'updatedAtEpochMs', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'itemType', 'itemKey', 'completed',
+                           'score', 'secondaryValue', 'tertiaryValue',
+                           'title', 'subtitle', 'eventEpochMs',
+                           'updatedAtEpochMs', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidProgressItem(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(itemId) &&
+                         isValidProgressItem(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().itemType == existing().itemType &&
+                         incoming().itemKey == existing().itemKey &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'completed', 'score', 'secondaryValue', 'tertiaryValue',
+                           'title', 'subtitle', 'eventEpochMs', 'updatedAtEpochMs', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(itemId);
+      }
+    }
+
+    // Administrator-managed Video Library (public non-PII educational catalog; client writes disabled)
+    match /video_library/{videoId} {
+      allow get: if isValidId(videoId);
+      allow list: if true;
+      allow write: if false;
+    }
+  }
+}
